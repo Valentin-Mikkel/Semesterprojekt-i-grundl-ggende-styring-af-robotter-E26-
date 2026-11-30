@@ -133,9 +133,10 @@ class StepperMotor:
         """Set the PWM duty cycle of all outputs to zero."""
         self.set_step([0, 0, 0, 0, 0, 0, 0, 0])
 
+# move_stepper function with smooth movement and extra_every parameter
     def move_stepper(self, steps, direction="forward", delay=0.005, smooth=True, extra_every = 4):
-        if direction not in ["forward", "backward", "left", "right", "forwardright", "forwardleft"]:
-            raise ValueError("Direction must be 'forward', 'backward', 'left', or 'right'.")
+        if direction not in ["forward", "backward", "left", "right", "forwardright", "forwardleft", "backwardright", "backwardleft"]:
+            raise ValueError("Direction must be 'forward', 'backward', 'left', 'or 'right', 'forwardright', 'forwardleft', 'backwardright', or 'backwardleft'.")
         sequence = list(self.current_sequence)
         if direction == "backward":
             sequence = list(reversed(sequence))
@@ -143,6 +144,10 @@ class StepperMotor:
             sequence = self.half_step_sequence_y_axis
         if direction == "right":
             sequence = list(reversed(self.half_step_sequence_y_axis))
+        if direction == "backwardright":
+            sequence = list(reversed(self.half_step_sequence_x_axis))
+        if direction == "backwardleft":
+            sequence = list(reversed(self.half_step_sequence_x_axis))
 
         seq_length = len(sequence)
         cycle = abs(steps) // seq_length
@@ -151,22 +156,30 @@ class StepperMotor:
         right_index = 0
 
         try:
-            for stepcount in range(cycle * seq_length):
+            for stepcount in range(cycle * seq_length): # loop through the total number of steps
                 left_steps = sequence[left_index][0:4]  # Left wheel steps
                 right_steps = sequence[right_index][4:8]  # Right wheel steps
                 self.set_step(left_steps + right_steps)
 
-                if smooth and direction == "forwardright":
-                    left_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
+                if smooth and direction == "forwardright": # if smooth and direction == forwardright
+                    # increase the left index by 2 every extra_every steps, otherwise increase by 1
+                    left_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1 # increase the left index by 2 every extra_every steps, otherwise increase by 1
                     right_increase = 1
-                elif smooth and direction == "forwardleft":
+                elif smooth and direction == "forwardleft": # if smooth and direction is forwardleft
                     right_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
                     left_increase = 1
+                elif smooth and direction == "backwardright":
+                    left_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
+                    right_increase = 1
+                elif smooth and direction == "backwardleft":
+                    right_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
+                    left_increase = 1
+
                 else:
                     left_increase = 1
                     right_increase = 1
 
-                left_index = (left_index + left_increase) % seq_length
+                left_index = (left_index + left_increase) % seq_length # increase the left index by left_increase and wrap around using modulo
                 right_index = (right_index + right_increase) % seq_length
 
                 sleep(delay)

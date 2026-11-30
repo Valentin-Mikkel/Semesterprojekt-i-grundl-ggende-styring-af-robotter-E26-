@@ -38,11 +38,10 @@ def distancebackward(distance, delay):
     steps = motors.move_distance(distance)
     motors.move_stepper(steps, "backward", delay=delay)
 
-def driveright(steps, delay):
-    motors.move_stepper(steps, "forwardright", delay=delay)
+def driveside(steps, direction, delay):
+    motors.move_stepper(steps, direction, delay=delay)
 
-def driveleft(steps, delay):
-    motors.move_stepper(steps, "forwardleft", delay=delay)
+
 
 
 step = 8
@@ -89,18 +88,18 @@ while True:
     print(output)
     '''
 
-ap = network.WLAN(network.AP_IF)
-ap.config(ssid="RobtekGroup6", password="RobtekGroup1234")
-ap.active(True)
+ap = network.WLAN(network.AP_IF) # create access point interface
+ap.config(ssid="RobtekGroup6", password="RobtekGroup1234") # set the SSID and password
+ap.active(True) # activating the access point
 
-while not ap.active():
+while not ap.active(): # wait until the access point is active
     pass
 
 print("Wireless transmitter is active. Network config:", ap.ifconfig()[0])
 
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.bind(("0.0.0.0", 1000))
-sock.setblocking(False)
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) # create a UDP socket - User Datagram Protocol
+sock.bind(("0.0.0.0", 1000)) # bind the socket to all available interfaces on port 1000
+sock.setblocking(False) # set the socket to non-blocking mode
 
 print("Wireless transmitter is listening...")
 
@@ -108,53 +107,67 @@ print("Wireless transmitter is listening...")
 
 while True:
     try:
-        data, addr = sock.recvfrom(1024)
-        command = data.decode().strip()
-    except OSError:
+        data, addr = sock.recvfrom(1024) # receive data from the socket, with a buffer size of 1024 bytes
+        command = data.decode().strip() # decode the received data from bytes to string and remove any leading/trailing whitespace
+    except OSError: # catch any OSError exceptions that may occur during the socket operation
         pass
 
-
+# emg. button handler
     if emg_btn.value() == 0:
         if not emergency_stop_active:
             print("Emergency stop")
         motors.stop()
         break
 
-
+# speed controll handler
     if command == "change speed":
         if current_speed == 1:
             current_speed = 2
             delay = 0.004
+            steps = 16
         elif current_speed == 2:
             current_speed = 3
             delay = 0.001
+            steps = 64
         elif current_speed == 3:
             current_speed = 1
             delay = 0.008
+            step = 8
         command = "no command"  # Reset command after changing speed
 
+# command handler for driving and turning commands
     elif command == "Drive Forward":
-        print("Command 'Drive Forward' received. Executing action...")
         direction = "forward"
         driveforward(step, delay)
 
 
     elif command == "Drive Backward":
-        print("Command 'Drive Backward' received. Executing action...")
         direction = "backwards"
         drivebackward(step, delay)
 
     elif command == "Turn Left":
-        print("Command 'Turn Left' received. Executing action...")
         direction = "left"
         turnLeft(degree, delay)
 
     elif command == "Turn Right":
-        print("Command 'Turn Right' received. Executing action...")
         direction = "right"
         turnRight(degree, delay)
 
+    elif command == "drive left":
+        direction = "forwardleft"
+        driveside(step, direction, delay)
 
+    elif command == "drive right":
+        direction = "forwardright"
+        driveside(step, direction, delay)
+
+    elif command == "backward left":
+        direction = "backwardleft"
+        driveside(step, direction, delay)
+
+    elif command == "backward right":
+        direction = "backwardright"
+        driveside(step, direction, delay)
 
     elif command == "no command":
         motors.stop()

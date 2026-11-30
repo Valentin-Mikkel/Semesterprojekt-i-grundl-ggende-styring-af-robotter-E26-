@@ -71,7 +71,11 @@ while True:
         message = "drive left"
     elif joyy_value > 60000:
         message = "Drive Forward"
-    elif joyy_value <= 1000:
+    elif joyy_value < 10000 and joyx_value >= 45000:
+        message = "backward right"
+    elif joyy_value < 10000 and joyx_value <= 20000:
+        message = "backward left"
+    elif joyy_value < 10000:
         message = "Drive Backward"
     elif joyx_value >= 60000:
         message = "Turn Left"
@@ -80,6 +84,7 @@ while True:
 
     else:
         message = "no command"
+
 
 
 
