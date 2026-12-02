@@ -8,7 +8,7 @@ Lav en class som lave opjekter inde fra main.py, ligesom med motorne, og gør de
 '''
 
 # Initialize ADC on GP28 (ADC2)
-ldr = ADC(26)
+ldr = ADC(27)
 
 # Optional: Setup onboard LED or an external relay
 led = Pin("LED", Pin.OUT)
