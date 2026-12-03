@@ -18,29 +18,29 @@ def findintecept():
         motors.move_stepper(step, "forward", delay=delay)
         leftlight = "black"
 
-def forward():
-    steps = int(round(motors.move_distance(6)))
+def forward(cm=6):
+    steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
 
-def right():
+def right(degree=30):
     global forwardlight, rightlight, step
-    steps = motors.turn(30)
+    steps = motors.turn(degree)
     motors.move_stepper(steps, "right", delay=delay)
     while forwardlight != "black":
         motors.move_stepper(step, "right", delay=delay)
         forwardlight = "black"
 
-def left():
+def left(degree=30):
     global forwardlight, leftlight, step
-    steps = motors.turn(30)
+    steps = motors.turn(degree)
     motors.move_stepper(steps, "left", delay=delay)
     while forwardlight != "black":
         motors.move_stepper(step, "left", delay=delay)
         forwardlight = "black"
 
-def turnaround():
+def turnaround(degree=120):
     global forwardlight, rightlight, step
-    steps = motors.turn(120)
+    steps = motors.turn(degree)
     motors.move_stepper(steps, "right", delay=delay)
     while forwardlight != "black":
         motors.move_stepper(steps, "right", delay=delay)
@@ -49,13 +49,11 @@ def turnaround():
 def deliver():
     forward()
     magnet.off()
-    pass
 
 def pickup():
     magnet.on()
     steps = motors.move_distance(123) #CHANGE THE FUCKING NUMBER ELSE WE MAKE 9/11 LOOK LIKE A SANDCASTLE INCIDENT
     motors.move_stepper(steps, "forward", delay=delay)
-    pass
 
 #main
 sequence = [
