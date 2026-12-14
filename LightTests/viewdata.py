@@ -1,32 +1,35 @@
+from operator import length_hint
+
 import serial
 import matplotlib.pyplot as plt
 import numpy as np
 
-pico = serial.Serial('COM7', 115200, timeout=1)
+pico = serial.Serial('COM6', 115200, timeout=1)
 
-leftx = np.array([1, 2, 3])
-lefty = np.array([0, 0, 0])
+datapoints = 10
+leftx = np.array(range(datapoints))
+lefty = np.array([0] * datapoints)
 
-rightx = np.array([1, 2, 3])
-righty = np.array([0, 0, 0])
+rightx = np.array(range(datapoints))
+righty = np.array([0] * datapoints)
 
 leftcount = 0
 rightcount = 0
 
 def leftlightdata(left):
-    global lefty, leftcount
+    global lefty, leftcount, datapoints
     # Read raw 16-bit analog value (0 to 65535)
     lefty[leftcount] = left
     leftcount += 1
-    if leftcount == 3:
+    if leftcount == datapoints:
         leftcount = 0
 
 def rightlightdata(right):
-    global rightcount, righty
+    global rightcount, righty, datapoints
     # Read raw 16-bit analog value (0 to 65535)
     righty[rightcount] = right
     rightcount += 1
-    if rightcount == 3:
+    if rightcount == datapoints:
         rightcount = 0
 
 plt.ion()
@@ -34,7 +37,7 @@ plt.ion()
 leftplot = plt.plot(leftx, lefty)[0]
 rightplot = plt.plot(rightx, righty)[0]
 
-plt.ylim(0, 1000)
+plt.ylim(0, 65535)
 
 while True:
     line = pico.readline().decode().strip()
@@ -49,9 +52,20 @@ while True:
             leftplot.set_ydata(lefty)
             rightplot.set_ydata(righty)
 
+            #CHEKC FOR WHICH ONE IS WHICH. CABLE MANAGEMENT GO BRRRRRRRRRRRRRRRRRRRRRRR
+            if left >= 36000:
+                leftcolor = "white"
+            elif left <= 32000:
+                leftcolor = "black"
+
+            if right >= 45000:
+                rightcolor = "white"
+            elif right <= 40000:
+                rightcolor = "black"
+
             plt.pause(0.01)
 
-            print("Left:", left, "Right:", right)
+            print("Left:", left, leftcolor, "Right:", right, rightcolor)
 
         except ValueError:
             pass
