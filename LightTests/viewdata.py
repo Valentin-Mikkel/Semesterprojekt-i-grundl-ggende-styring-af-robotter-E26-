@@ -1,5 +1,3 @@
-from operator import length_hint
-
 import serial
 import matplotlib.pyplot as plt
 import numpy as np
