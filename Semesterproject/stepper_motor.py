@@ -1,10 +1,11 @@
 from machine import Pin, PWM
 from time import sleep
+from time import ticks_us, ticks_add, ticks_diff, sleep_us
 import math
 
 
 class StepperMotor:
-    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full"):
+    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4):
         # Configure the four PWM outputs.
         self.pins_left = [
             #Left wheel pins
@@ -32,9 +33,15 @@ class StepperMotor:
 
         # Store each step sequence under a separate mode name.
         # PWM duty cycle when an output is active
-        val = pwm_pct
-        self.val = pwm_pct
-        self.mode = mode  # default mode is full step
+
+        self.mode = mode  # default mode is full step'
+        self.extra_every = extra_every
+
+        if not 0 <= pwm_pct <= 1:
+            raise ValueError("pwm_pct must be between 0 and 1")
+        val = int(pwm_pct * 65535)
+        self.val = val
+        self.all_pins = self.pins_left + self.pins_right
 
         self.full_step_sequence = [
             [val, val, 0, 0],  # Step 0
@@ -51,10 +58,10 @@ class StepperMotor:
         ]
 
         self.full_step_sequence_y_axis = [
-            (val, 0, 0, val, val, 0, 0, val),
-            (val, val, 0, 0, 0, val, val, 0),
-            (0, val, val, 0, 0, 0, val, val),
-            (0, 0, val, val, val, val, 0, 0),
+            (val, 0, 0, val,     val, 0, 0, val),
+            (val, val, 0, 0,     0, 0, val, val),
+            (0, val, val, 0,     0, val, val, 0),
+            (0, 0, val, val,     val, val, 0, 0),
         ]
 
         self.half_step_sequence_x_axis = [
@@ -79,93 +86,69 @@ class StepperMotor:
             [val, 0, 0, val, val, 0, 0, val],  # Step 7
         ]
 
-
-
-        self.microstep_sequence = []
         # Keep track of the currently selected mode.
         self.current_sequence = self.full_step_sequence
 
-        # some mah needed for turn and distance logic
-        angle = 1.8  # angle the steppermotor turns. datablad... Fra Jes ppt
-        diameter = 8  # diameter of wheels in cm
+        # some math needed for turn and distance logic
+        self.angle = 1.8  # angle the steppermotor turns. datablad... Fra Jes ppt
+        self.diameter = 8  # diameter of wheels in cm
+        self.wheelbase = 22.7  # distance between wheels in cm #MÅL BREDRE IKKE ENDELIGT MÅLT MÅL
 
-        wheelbase = 22.7  # distance between wheels in cm #MÅL BREDRE IKKE ENDELIGT MÅL
-
-        circum = math.pi * diameter
-        turningCircum = math.pi * wheelbase
-
-
-        if mode == "full":
-            stepPR = (360 / angle) * 2 #if fullstep remove *2
-        else:
-            stepPR = (360 / angle) #if halfstep or microstep
-        self.distPS = circum / stepPR
-        self.numStepFT = turningCircum / self.distPS
+        self.set_step_mode(mode)
 
         self.currentstep = 0
-
-    def generate_microstep_sequence(self, microsteps):
-        """Generate and return a complete microstep sequence."""
-        if not isinstance(microsteps, int) or microsteps < 1:
-            raise ValueError("microsteps must be a positive integer")
-
-        sequence = []
-        total_positions = microsteps * 4  # 4 full steps in a complete cycle
-        angle_step = 2 * math.pi / total_positions
+        self.left_index = 0
+        self.right_index = 0
+        self.next_step_us = None
 
 
-        for i in range(total_positions):
-            angle = angle_step * i
-            phase_a = math.cos(angle) * self.val
-            phase_b = math.sin(angle) * self.val
-
-
-
-            a_plus = max(phase_a, 0)
-            a_minus = max(-phase_a, 0)
-            b_plus = max(phase_b, 0)
-            b_minus = max(-phase_b, 0)
-
-            sequence.append((a_plus, b_plus, a_minus, b_minus))
-
-        return sequence
-
-
-    def set_step_mode(self, mode, microsteps=None):
+    def set_step_mode(self, mode):
         # Select full, half, or generated microstepping.
         if mode == "full":
             self.current_sequence = self.full_step_sequence_x_axis
-        elif mode == "half_step_x_axis":
+        elif mode == "half":
             self.current_sequence = self.half_step_sequence_x_axis
-        elif mode == "micro":
-            if microsteps is None:
-                raise ValueError("microsteps parameter must be provided for microstepping mode.")
-            self.current_sequence = self.generate_microstep_sequence(microsteps)
+        else:
+            raise ValueError("Mode must be 'full' or 'half'.")
+        self.mode = mode
+        self._update_geometry()
+
+    def _update_geometry(self):
+        circum = math.pi * self.diameter  # circumference of the wheel
+        turning_circumference = math.pi * self.wheelbase  # circumference of the turning circle
+        step_pr = 360 / self.angle  # steps per revolution
+        if self.mode != "full":
+            step_pr *= 2  # half step mode has twice as many steps per revolution
+        self.distPS = circum / step_pr  # distance per step in cm
+        self.numStepFT = turning_circumference / self.distPS  # number of
 
 
     def set_step(self, step):
         """Apply one step to the selected PWM outputs."""
-        for output, duty_cycle in zip(self.pins_left + self.pins_right, step):
-            output.duty_u16(int(duty_cycle * 65535))
+        for output, duty_cycle in zip(self.all_pins, step):
+            output.duty_u16(duty_cycle)
 
     def stop(self):
         """Set the PWM duty cycle of all outputs to zero."""
         self.set_step([0, 0, 0, 0, 0, 0, 0, 0])
+        self.next_step_us = None
 
 # move_stepper function with smooth movement and extra_every parameter
-    def move_stepper(self, steps, direction="forward", delay=0.005, smooth=True, extra_every = 4):
+    def move_stepper(self, steps, direction="forward", delay=0.005, smooth=True, extra_every=None):
+        if extra_every is None:
+            extra_every = self.extra_every
         if direction not in ["forward", "backward", "left", "right", "forwardright", "forwardleft", "backwardright", "backwardleft"]:
             raise ValueError("Direction must be 'forward', 'backward', 'left', 'or 'right', 'forwardright', 'forwardleft', 'backwardright', or 'backwardleft'.")
         sequence = list(self.current_sequence)
         if direction == "backward":
             sequence = list(reversed(sequence))
         if direction == "left":
-            if mode == "full":
+            if self.mode == "full":
                 sequence = self.full_step_sequence_y_axis
             else:
                 sequence = self.half_step_sequence_y_axis
         if direction == "right":
-            if mode == "full":
+            if self.mode == "full":
                 sequence = list(reversed(self.full_step_sequence_y_axis))
             else:
                 sequence = list(reversed(self.half_step_sequence_y_axis))
@@ -175,55 +158,46 @@ class StepperMotor:
             sequence = list(reversed(self.half_step_sequence_x_axis))
 
         seq_length = len(sequence)
-        cycle = abs(steps) // seq_length
+        self.left_index %= seq_length
+        self.right_index %= seq_length
+        total_steps = int(abs(steps))
 
-        left_index = 0
-        right_index = 0
+        delay_us = int(delay * 1_000_000)  # Convert delay from seconds to microseconds
+        now = ticks_us()
+        if self.next_step_us is None or ticks_diff(now, self.next_step_us) > 5000:
+            self.next_step_us = now
 
+        for _ in range(total_steps):
+            left_steps = sequence[self.left_index][0:4]
+            right_steps = sequence[self.right_index][4:8]
 
-        for stepcount in range(cycle * seq_length): # loop through the total number of steps
-            left_steps = sequence[left_index][0:4]  # Left wheel steps
-            right_steps = sequence[right_index][4:8]  # Right wheel steps
+            wait = ticks_diff(self.next_step_us, ticks_us())
+            if wait > 0:
+                sleep_us(wait)
             self.set_step(left_steps + right_steps)
+            self.next_step_us = ticks_add(self.next_step_us, delay_us)
 
-            if smooth and direction == "forwardright": # if smooth and direction == forwardright
-                # increase the left index by 2 every extra_every steps, otherwise increase by 1
-                left_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1 # increase the left index by 2 every extra_every steps, otherwise increase by 1
-                right_increase = 1
-            elif smooth and direction == "forwardleft": # if smooth and direction is forwardleft
-                right_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
+
+            if smooth and direction == "forwardright":
                 left_increase = 1
+                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+            elif smooth and direction == "forwardleft":
+                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+                right_increase = 1
             elif smooth and direction == "backwardright":
-                left_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
-                right_increase = 1
-            elif smooth and direction == "backwardleft":
-                right_increase = 2 if (extra_every and stepcount % extra_every == 0) else 1
                 left_increase = 1
-
+                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+            elif smooth and direction == "backwardleft":
+                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+                right_increase = 1
             else:
                 left_increase = 1
                 right_increase = 1
 
-            left_index = (left_index + left_increase) % seq_length # increase the left index by left_increase and wrap around using modulo
-            right_index = (right_index + right_increase) % seq_length
+            self.left_index = (self.left_index + left_increase) % seq_length
+            self.right_index = (self.right_index + right_increase) % seq_length
 
-            sleep(delay)
             self.currentstep += 1
-
-
-
-        '''
-            cycle = abs(steps) // len(sequence)
-
-        try:
-            for _ in range(cycle):
-                for step in sequence:
-                    self.set_step(step)
-                    sleep(delay)
-                    self.currentstep += 1
-        finally:
-            self.stop()
-            '''
 
     def getAngle(self):
         angle = int(round((self.currentstep/self.numStepFT) * 360))
