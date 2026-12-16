@@ -5,7 +5,7 @@ import math
 
 
 class StepperMotor:
-    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4, min_pwm = 0.35, max_pwm = 0.65, low_speed = 625, high_speed = 1600):
+    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4, min_pwm = 0.35, max_pwm = 0.75, low_speed = 625, high_speed = 1600):
         # Configure the four PWM outputs.
         self.pins_left = [
             #Left wheel pins
@@ -97,7 +97,9 @@ class StepperMotor:
         self.currentstep = 0
         self.left_index = 0
         self.right_index = 0
-        self.next_step_us = None
+
+        self.left_next_step_us = None
+        self.right_next_step_us = None
 
 
     def set_step_mode(self, mode):
@@ -129,7 +131,8 @@ class StepperMotor:
     def stop(self):
         """Set the PWM duty cycle of all outputs to zero."""
         self.set_step([0, 0, 0, 0, 0, 0, 0, 0])
-        self.next_step_us = None
+        self.left_next_step_us = None
+        self.right_next_step_us = None
 
     def _update_pwm(self, delay):
         # converts delay into speed
@@ -169,42 +172,73 @@ class StepperMotor:
         total_steps = int(abs(steps))
 
         delay_us = int(delay * 1_000_000)  # Convert delay from seconds to microseconds
-        now = ticks_us()
-        if self.next_step_us is None or ticks_diff(now, self.next_step_us) > 5000:
-            self.next_step_us = now
+
 
         self._update_pwm(delay)
 
-        for _ in range(total_steps):
-            left_steps = sequence[self.left_index][0:4]
-            right_steps = sequence[self.right_index][4:8]
+        if extra_every <= 1:
+            inner_delay_us = 0
+        else:
+            inner_delay_us = int(delay_us*(extra_every/(extra_every-1)))
 
-            wait = ticks_diff(self.next_step_us, ticks_us())
+        if smooth and direction == "forwardright":
+            left_delay_us = delay_us
+            right_delay_us = inner_delay_us
+        elif smooth and direction == "forwardleft":
+            left_delay_us = inner_delay_us
+            right_delay_us = delay_us
+        elif smooth and direction == "backwardright":
+            left_delay_us = delay_us
+            right_delay_us = inner_delay_us
+        elif smooth and direction == "backwardleft":
+            left_delay_us = inner_delay_us
+            right_delay_us = delay_us
+        else:
+            left_delay_us = delay_us
+            right_delay_us = delay_us
+
+        now = ticks_us()
+        if left_delay_us == 0:
+            self.left_next_step_us = None
+        elif self.left_next_step_us is None or ticks_diff(now, self.left_next_step_us) > 5000:
+            self.left_next_step_us = now
+
+        if right_delay_us == 0:
+            self.right_next_step_us = None
+        elif self.right_next_step_us is None or ticks_diff(now, self.right_next_step_us) > 5000:
+            self.right_next_step_us = now
+
+
+
+        outer_steps = 0
+        while outer_steps < total_steps:
+            if left_delay_us == 0:
+                next_us = self.right_next_step_us
+            elif right_delay_us == 0:
+                next_us = self.left_next_step_us
+            elif ticks_diff(self.left_next_step_us, self.right_next_step_us) <= 0:
+                next_us = self.left_next_step_us
+            else:
+                next_us = self.right_next_step_us
+
+            wait = ticks_diff(next_us, ticks_us())
             if wait > 0:
                 sleep_us(wait)
-            self.set_step(left_steps + right_steps)
-            self.next_step_us = ticks_add(self.next_step_us, delay_us)
 
+            now = ticks_us()
+            if left_delay_us > 0 and ticks_diff(now, self.left_next_step_us) >= 0:
+                self.left_index = ((self.left_index + 1) % seq_length)
+                self.left_next_step_us = ticks_add(self.left_next_step_us, left_delay_us)
+                if left_delay_us == delay_us:
+                    outer_steps += 1
 
-            if smooth and direction == "forwardright":
-                left_increase = 1
-                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-            elif smooth and direction == "forwardleft":
-                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-                right_increase = 1
-            elif smooth and direction == "backwardright":
-                left_increase = 1
-                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-            elif smooth and direction == "backwardleft":
-                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-                right_increase = 1
-            else:
-                left_increase = 1
-                right_increase = 1
+            if right_delay_us > 0 and ticks_diff(now, self.right_next_step_us) >= 0:
+                self.right_index = ((self.right_index + 1) % seq_length)
+                self.right_next_step_us = ticks_add(self.right_next_step_us, right_delay_us)
+                if left_delay_us != delay_us:
+                    outer_steps += 1
 
-            self.left_index = (self.left_index + left_increase) % seq_length
-            self.right_index = (self.right_index + right_increase) % seq_length
-
+            self.set_step(sequence[self.left_index][0:4] + sequence[self.right_index][4:8])
             self.currentstep += 1
 
     def getAngle(self):

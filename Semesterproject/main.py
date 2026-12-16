@@ -7,11 +7,16 @@ from Lightcollectingdata import LightCollectingData as LDR
 freq(250_000_000)  # Set CPU frequency to 250 MHz for better performance
 delay = 0.001
 steeps = 4
-thresshold = 40000
+left_threshold = 28000
+
+mid_threshold = 24500
+
+right_threshold = 21000
+
 extra_every = 4
 
 start_delay = 0.0016   # safe standstill start speed at 250 MHz
-min_delay = 0.0006     # top speed on straights (lower this gradually!)
+min_delay = 0.0008     # top speed on straights (lower this gradually!)
 accel_step = 0.000015  # how fast it speeds up per loop
 decel_step = 0.00003   # how fast it slows down for sharp turns
 current_delay = start_delay
@@ -58,23 +63,24 @@ def distancebackward(distance, delay):
 def driveside(steps, direction, delay, extra_every=None):
     motors.move_stepper(steps, direction, delay=delay, extra_every=extra_every)
 
-def is_black(value):
-    return value < thresshold - is_black_margin
+def is_black(value, threshold):
+    return value < threshold
 
 ldr = LDR()
 last_turn = None
 
 while True:
+    
     left, mid, right = ldr.read_light_values()
-    l, m, r = is_black(left), is_black(mid), is_black(right)
+    l, m, r = is_black(left, left_threshold), is_black(mid, mid_threshold), is_black(right, right_threshold)
     if m and (l == r):  # centered -> drive straight
         current_delay = max(min_delay, current_delay - accel_step)
         driveforward(steeps, current_delay)
     elif l and m:  # slightly off -> gentle nudge
-        driveside(steeps, "forwardleft", nudge_delay, extra_every=8)
+        driveside(steeps, "forwardleft", current_delay, extra_every=8)
         last_turn = "forwardleft"
     elif r and m:
-        driveside(steeps, "forwardright", nudge_delay, extra_every=8)
+        driveside(steeps, "forwardright", current_delay, extra_every=8)
         last_turn = "forwardright"
     elif l: # middle lost the line -> sharp round turn
         current_delay = start_delay
@@ -91,21 +97,16 @@ while True:
         motors.stop()
         current_delay = start_delay
 
+
 '''
-
-
 # test while loop for speed
 while True:
 
-    ldr.print_light_values()
-
-
-
     start_time = time.ticks_ms()
-    distanceforward(100, delay)
+    distanceforward(400, 0.0016)
     end_time = time.ticks_ms()
     print(f"Time taken: {end_time - start_time} ms")
     motors.stop()
     break
-    '''
 
+'''
