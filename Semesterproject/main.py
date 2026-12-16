@@ -11,10 +11,11 @@ thresshold = 40000
 extra_every = 4
 
 start_delay = 0.0016   # safe standstill start speed at 250 MHz
-min_delay = 0.0009   # top speed on straights (lower this gradually!)
+min_delay = 0.0006     # top speed on straights (lower this gradually!)
 accel_step = 0.000015  # how fast it speeds up per loop
 decel_step = 0.00003   # how fast it slows down for sharp turns
 current_delay = start_delay
+nudge_delay = 0.0010  # delay for gentle nudges
 
 is_black_margin = 1000  # margin for detecting black line (adjust as needed)
 
@@ -24,6 +25,15 @@ test = False
 ldr = LDR()
 
 motors = StepperMotor(pwm_pct=0.40, frequency=18_000, mode="full", extra_every=extra_every)
+
+# test loop
+'''
+for d in [0.0020, 0.0016, 0.0010, 0.0007, 0.0005]:
+    motors._update_pwm(d)
+    print(d, "->", round(motors.val / 65535, 3))
+motors.stop()
+raise SystemExit
+'''
 
 def driveforward(steps, delay):
     motors.move_stepper(steps, "forward", delay=delay)
@@ -61,10 +71,10 @@ while True:
         current_delay = max(min_delay, current_delay - accel_step)
         driveforward(steeps, current_delay)
     elif l and m:  # slightly off -> gentle nudge
-        driveside(steeps, "forwardleft", current_delay, extra_every=8)
+        driveside(steeps, "forwardleft", nudge_delay, extra_every=8)
         last_turn = "forwardleft"
     elif r and m:
-        driveside(steeps, "forwardright", current_delay, extra_every=8)
+        driveside(steeps, "forwardright", nudge_delay, extra_every=8)
         last_turn = "forwardright"
     elif l: # middle lost the line -> sharp round turn
         current_delay = start_delay

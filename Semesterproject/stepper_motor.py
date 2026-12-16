@@ -5,7 +5,7 @@ import math
 
 
 class StepperMotor:
-    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4):
+    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4, min_pwm = 0.35, max_pwm = 0.65, low_speed = 625, high_speed = 1600):
         # Configure the four PWM outputs.
         self.pins_left = [
             #Left wheel pins
@@ -36,6 +36,10 @@ class StepperMotor:
 
         self.mode = mode  # default mode is full step'
         self.extra_every = extra_every
+        self.min_pwm = min_pwm
+        self.max_pwm = max_pwm
+        self.low_speed = low_speed
+        self.high_speed = high_speed
 
         if not 0 <= pwm_pct <= 1:
             raise ValueError("pwm_pct must be between 0 and 1")
@@ -43,25 +47,19 @@ class StepperMotor:
         self.val = val
         self.all_pins = self.pins_left + self.pins_right
 
-        self.full_step_sequence = [
-            [val, val, 0, 0],  # Step 0
-            [0, val, val, 0],  # Step 1
-            [0, 0, val, val],  # Step 2
-            [val, 0, 0, val],  # Step 3
-        ]
 
         self.full_step_sequence_x_axis = [
-            (val, val, 0, 0, val, val, 0, 0),
-            (0, val, val, 0, 0, val, val, 0),
-            (0, 0, val, val, 0, 0, val, val),
-            (val, 0, 0, val, val, 0, 0, val),
+            (1, 1, 0, 0,    1, 1, 0, 0),
+            (0, 1, 1, 0,    0, 1, 1, 0),
+            (0, 0, 1, 1,    0, 0, 1, 1),
+            (1, 0, 0, 1,    1, 0, 0, 1),
         ]
 
         self.full_step_sequence_y_axis = [
-            (val, 0, 0, val,     val, 0, 0, val),
-            (val, val, 0, 0,     0, 0, val, val),
-            (0, val, val, 0,     0, val, val, 0),
-            (0, 0, val, val,     val, val, 0, 0),
+            (1, 0, 0, 1,    1, 0, 0, 1),
+            (1, 1, 0, 0,    0, 0, 1, 1),
+            (0, 1, 1, 0,    0, 1, 1, 0),
+            (0, 0, 1, 1,    1, 1, 0, 0),
         ]
 
         self.half_step_sequence_x_axis = [
@@ -87,7 +85,7 @@ class StepperMotor:
         ]
 
         # Keep track of the currently selected mode.
-        self.current_sequence = self.full_step_sequence
+        self.current_sequence = self.full_step_sequence_x_axis
 
         # some math needed for turn and distance logic
         self.angle = 1.8  # angle the steppermotor turns. datablad... Fra Jes ppt
@@ -126,12 +124,20 @@ class StepperMotor:
     def set_step(self, step):
         """Apply one step to the selected PWM outputs."""
         for output, duty_cycle in zip(self.all_pins, step):
-            output.duty_u16(duty_cycle)
+            output.duty_u16(duty_cycle*self.val)
 
     def stop(self):
         """Set the PWM duty cycle of all outputs to zero."""
         self.set_step([0, 0, 0, 0, 0, 0, 0, 0])
         self.next_step_us = None
+
+    def _update_pwm(self, delay):
+        # converts delay into speed
+        speed = 1 / delay  # speed in steps per second
+        ratio = (speed - self.low_speed) / (self.high_speed - self.low_speed)
+        ratio = max(0, min(1, ratio))  # Clamp ratio between
+        pwm = self.min_pwm + ratio * (self.max_pwm - self.min_pwm)
+        self.val = int(pwm * 65535)  # Update the PWM duty cycle value based on the new speed
 
 # move_stepper function with smooth movement and extra_every parameter
     def move_stepper(self, steps, direction="forward", delay=0.005, smooth=True, extra_every=None):
@@ -166,6 +172,8 @@ class StepperMotor:
         now = ticks_us()
         if self.next_step_us is None or ticks_diff(now, self.next_step_us) > 5000:
             self.next_step_us = now
+
+        self._update_pwm(delay)
 
         for _ in range(total_steps):
             left_steps = sequence[self.left_index][0:4]
