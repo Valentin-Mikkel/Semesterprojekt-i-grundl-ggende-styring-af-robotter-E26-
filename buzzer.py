@@ -48,7 +48,7 @@ def play_tone(freq, duration):
 
 
 try:
-    for _ in range(4):
+    for _ in range(4): #Play number of times
         for note, duration in melody:
             play_tone(NOTES[note], duration)
 finally:
