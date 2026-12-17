@@ -1,7 +1,7 @@
 from machine import Pin, PWM
 import time
 
-# Single-pin setup: Buzzer (+) on GP15, Buzzer (-) on GND
+#Use pwm pin 15, connect to GND also
 buzzer = PWM(Pin(15))
 
 NOTES = {
@@ -48,7 +48,7 @@ def play_tone(freq, duration):
 
 
 try:
-    for _ in range(4): #Play number of times
+    for _ in range(12): #Play number of times
         for note, duration in melody:
             play_tone(NOTES[note], duration)
 finally:
