@@ -4,9 +4,9 @@ from machine import ADC, Pin, PWM
 import time
 # ALL MANUAL VARIABLE SETTINGS
 #thresholds
-thresholdright = 58000 #58
-thresholdleft = 58000 #58
-thresholdinter = 20000 #20
+thresholdright = 58000
+thresholdleft = 56000
+thresholdinter = 11500
 
 #motors
 step = 8
@@ -17,15 +17,15 @@ PWMpct = 1
 PWMpctLeast = 0.6
 
 #turn logic
-interceptForward = 25
+interceptForward = 30
 
 #pins and pin/motorrelated
 powercontrol = PWM(Pin('GP22', Pin.OUT))
 powercontrol.freq(22000)
 powercontrol.duty_u16(0)
 
-motors = StepperMotor(pwm_pct=0.40, frequency=18_000)
-motors.set_step_mode("half_step_x_axis", microsteps=4)
+motors = StepperMotor(pwm_pct=0.20, frequency=18_000)
+motors.set_step_mode("half_step_x_axis")
 
 leftlight = ADC(26)
 rightlight = ADC(27)
@@ -61,9 +61,11 @@ def findintercept():
             motors.move_stepper(step, "left", delay=delay)
         elif rightsen < thresholdright and leftsen >= thresholdleft:
             motors.move_stepper(step, "right", delay=delay)
+        else:
+            motors.move_stepper(step, "forward", delay=delay)
         time.sleep(0.01)
 
-def forward(cm=3):
+def forward(cm=6):
     steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
     print(cm)
@@ -73,9 +75,11 @@ def right(degree=70):
     magnetFullPower()
     steps = motors.turn(degree)
     motors.move_stepper(steps, "right", delay=delay)
-    print(steps)
+    print(steps, rightsen)
     while rightsen >= thresholdright:
         motors.move_stepper(step, "right", delay=delay)
+        print(rightsen)
+        time.sleep(0.01)
     magnetLowPower()
 
 def left(degree=70):
@@ -86,6 +90,7 @@ def left(degree=70):
     print(steps)
     while leftsen >= thresholdleft:
         motors.move_stepper(step, "left", delay=delay)
+        time.sleep(0.01)
     magnetLowPower()
 
 def turnaround(degree=150, cm=5):
@@ -111,8 +116,7 @@ def pickup():
     magnetLowPower()
 
 #main
-sequence = ["forward", "right", "forward"]
-'''
+
 sequence = [
     "forward", "right", "forward", "forward", "pickup",
     "forward", "right", "deliver",
@@ -134,10 +138,10 @@ sequence = [
     "right", "forward", "forward", "forward", "right", "deliver",
     "forward", "right", "forward", "right", "pickup",
     "right", "right", "left", "forward", "forward", "deliver"]
-'''
-
 
 _thread.start_new_thread(updatelight, ())
+print(inter)
+
 for i in range(len(sequence)):
 
     if sequence[i] == "forward":
