@@ -11,7 +11,7 @@ class LightCollectingData:
         left = self.leftldr.read_u16()
         right = self.rightldr.read_u16()
         mid = self.midldr.read_u16()
-        return left, right, mid
+        return left, mid, right
 
     def print_light_values(self):
         while True:

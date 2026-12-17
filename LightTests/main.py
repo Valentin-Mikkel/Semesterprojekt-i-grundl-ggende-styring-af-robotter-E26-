@@ -1,4 +1,4 @@
-from machine import ADC, Pin, PWM
+from machine import ADC
 import time
 
 leftldr = ADC(26)
@@ -13,7 +13,7 @@ while True:
     print(left, right, inter)
 
     time.sleep(0.25)
-    
+
 '''
 powercontrol = PWM(Pin('GP22', Pin.OUT))
 PWM_pct = 0.6
