@@ -132,9 +132,9 @@ class StepperMotor:
         if direction == "backward":
             sequence = list(reversed(sequence))
         if direction == "left":
-            sequence = self.half_step_sequence_y_axis
-        if direction == "right":
             sequence = list(reversed(self.half_step_sequence_y_axis))
+        if direction == "right":
+            sequence = self.half_step_sequence_y_axis
 
         cycle = abs(steps) // len(sequence)
 
