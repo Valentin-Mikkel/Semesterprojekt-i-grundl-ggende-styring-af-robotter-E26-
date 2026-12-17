@@ -8,9 +8,9 @@ freq(250_000_000)  # Set CPU frequency to 250 MHz for better performance
 delay = 0.001
 steeps = 4
 
-left_threshold = 62510
-mid_threshold = 60318
-right_threshold = 63615
+left_threshold = 61200
+mid_threshold = 61400
+right_threshold = 62200
 
 # Relative contrast line detection (commented out while using LEDs + single threshold)
 # left_offset = 0
@@ -21,12 +21,23 @@ right_threshold = 63615
 
 extra_every = 4
 
-start_delay = 0.0016   # safe standstill start speed at 250 MHz
-min_delay = 0.0006     # top speed on straights (lower this gradually!)
-accel_step = 0.000015  # how fast it speeds up per loop
-decel_step = 0.00003   # how fast it slows down for sharp turns
+start_delay = 0.0020   # safe standstill start speed at 250 MHz (500 steps/s)
+min_delay = 0.00055
 current_delay = start_delay
-nudge_delay = 0.0010  # delay for gentle nudges
+nudge_delay = 0.0007  # delay for gentle nudges
+curve_delay = 0.00085
+turn_delay = 0.0011
+recovery_delay = 0.0012
+
+
+# top speed on straight s (1800 steps/s)
+max_speed = 1800       # top speed in steps/s
+accel_sps = 90         # linear speed increase per centered loop (steps/s)
+decel_sps = 350        # linear speed decrease per sharp-turn loop (steps/s)
+accel_step = 0.000035  # how fast it speeds up per loop
+decel_step = 0.00003   # how fast it slows down for sharp turns
+
+
 
 is_black_margin = 1000  # margin for detecting black line (adjust as needed)
 
@@ -84,34 +95,60 @@ def is_black(value, threshold):
 #     )
 
 ldr = LDR()
+nudge_count = 0
 last_turn = None
 
-while True:
-    left, mid, right = ldr.read_light_values()
-    l, m, r = is_black(left, left_threshold), is_black(mid, mid_threshold), is_black(right, right_threshold)
-    if m and (l == r):  # centered -> drive straight
-        current_delay = max(min_delay, current_delay - accel_step)
-        driveforward(steeps, current_delay)
-    elif l and m:  # slightly off -> gentle nudge
-        driveside(steeps, "forwardleft", max(current_delay, nudge_delay), extra_every=12)
-        last_turn = "forwardleft"
-    elif r and m:
-        driveside(steeps, "forwardright", max(current_delay, nudge_delay), extra_every=12)
-        last_turn = "forwardright"
-    elif l: # middle lost the line -> sharp round turn
-        current_delay = start_delay
-        driveside(steeps, "forwardleft", current_delay, extra_every=2)
-        last_turn = "forwardleft"
-    elif r:
-        current_delay = start_delay
-        driveside(steeps, "forwardright", current_delay, extra_every=2)
-        last_turn = "forwardright"
-    elif last_turn is not None:  # all white -> sharp recovery
-        current_delay = start_delay
-        driveside(steeps, last_turn, current_delay, extra_every=1)
-    else:
-        motors.stop()
-        current_delay = start_delay
+try:
+    while True:
+        left, mid, right = ldr.read_light_values()
+        l, m, r = is_black(left, left_threshold), is_black(mid, mid_threshold), is_black(right, right_threshold)
+        if m and (l == r):  # centered -> drive straight
+            nudge_count = 0
+            driveforward(steeps, current_delay)
+            speed = min(max_speed, (1 / current_delay) + accel_sps)
+            current_delay = 1 / speed
+        elif l and m:  # slightly off -> gentle nudge / curve
+            if last_turn == "forwardleft":
+                nudge_count += 1
+            else:
+                nudge_count = 1
+
+            if nudge_count >= 4:
+                driveside(steeps, "forwardleft", max(current_delay, curve_delay), extra_every=4)
+            else:
+                driveside(steeps, "forwardleft", max(current_delay, nudge_delay), extra_every=12)
+            last_turn = "forwardleft"
+
+        elif r and m:
+            if last_turn == "forwardright":
+                nudge_count += 1
+            else:
+                nudge_count = 1
+
+            if nudge_count >= 4:
+                driveside(steeps, "forwardright", max(current_delay, curve_delay), extra_every=4)
+            else:
+                driveside(steeps, "forwardright", max(current_delay, nudge_delay), extra_every=12)
+            last_turn = "forwardright"
+        elif l:  # middle lost the line -> sharp round turn
+            speed = max(1 / turn_delay, (1 / current_delay) - decel_sps)
+            current_delay = 1 / speed
+            driveside(steeps, "forwardleft", current_delay, extra_every=2)
+            last_turn = "forwardleft"
+        elif r:
+            speed = max(1 / turn_delay, (1 / current_delay) - decel_sps)
+            current_delay = 1 / speed
+            driveside(steeps, "forwardright", current_delay, extra_every=2)
+            last_turn = "forwardright"
+        elif last_turn is not None:  # all white -> sharp recovery
+            current_delay = recovery_delay
+            driveside(steeps, last_turn, current_delay, extra_every=1)
+        else:
+            motors.stop()
+            current_delay = start_delay
+            nudge_count = 0
+finally:
+    motors.stop()
 
 '''
 

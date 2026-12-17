@@ -5,7 +5,7 @@ import math
 
 
 class StepperMotor:
-    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4, min_pwm = 0.35, max_pwm = 0.65, low_speed = 625, high_speed = 1600):
+    def __init__(self, pwm_pct=0.15, frequency=18_000, mode="full", extra_every=4, min_pwm = 0.35, max_pwm = 0.75, low_speed = 625, high_speed = 1800):
         # Configure the four PWM outputs.
         self.pins_left = [
             #Left wheel pins
@@ -186,17 +186,17 @@ class StepperMotor:
             self.next_step_us = ticks_add(self.next_step_us, delay_us)
 
 
-            if smooth and direction == "forwardright":
+            if smooth and direction in ("forwardright", "backwardright"):
                 left_increase = 1
-                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-            elif smooth and direction == "forwardleft":
-                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-                right_increase = 1
-            elif smooth and direction == "backwardright":
-                left_increase = 1
-                right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
-            elif smooth and direction == "backwardleft":
-                left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+                if extra_every and extra_every < 0:
+                    right_increase = 1 if (self.currentstep % (-extra_every) == 0) else 0
+                else:
+                    right_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
+            elif smooth and direction in ("forwardleft", "backwardleft"):
+                if extra_every and extra_every < 0:
+                    left_increase = 1 if (self.currentstep % (-extra_every) == 0) else 0
+                else:
+                    left_increase = 0 if (extra_every and self.currentstep % extra_every == 0) else 1
                 right_increase = 1
             else:
                 left_increase = 1
