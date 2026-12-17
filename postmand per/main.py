@@ -4,9 +4,9 @@ from machine import ADC, Pin, PWM
 import time
 # ALL MANUAL VARIABLE SETTINGS
 #thresholds
-thresholdright = 58000
-thresholdleft = 58000
-thresholdinter = 20000
+thresholdright = 58000 #58
+thresholdleft = 58000 #58
+thresholdinter = 20000 #20
 
 #motors
 step = 8
@@ -17,14 +17,14 @@ PWMpct = 1
 PWMpctLeast = 0.6
 
 #turn logic
-interceptForward = 15
+interceptForward = 25
 
 #pins and pin/motorrelated
 powercontrol = PWM(Pin('GP22', Pin.OUT))
 powercontrol.freq(22000)
 powercontrol.duty_u16(0)
 
-motors = StepperMotor(pwm_pct=0.20, frequency=18_000)
+motors = StepperMotor(pwm_pct=0.40, frequency=18_000)
 motors.set_step_mode("half_step_x_axis", microsteps=4)
 
 leftlight = ADC(26)
@@ -53,19 +53,22 @@ def updatelight():
         time.sleep(0.001)
 
 def findintercept():
-    while inter >= thresholdinter:#CHECK VALUE!!!
+    global leftsen, rightsen, inter
+    while inter >= thresholdinter:
         if leftsen >= thresholdleft and rightsen >= thresholdright:
             motors.move_stepper(step, "forward", delay=delay)
-        elif leftsen < thresholdleft:
-            motors.move_stepper(step, "right", delay=delay)
-        elif rightsen < thresholdright:
+        elif leftsen < thresholdleft and rightsen >= thresholdright:
             motors.move_stepper(step, "left", delay=delay)
+        elif rightsen < thresholdright and leftsen >= thresholdleft:
+            motors.move_stepper(step, "right", delay=delay)
+        time.sleep(0.01)
 
 def forward(cm=3):
     steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
+    print(cm)
 
-def right(degree=50):
+def right(degree=70):
     forward(interceptForward)
     magnetFullPower()
     steps = motors.turn(degree)
@@ -75,7 +78,7 @@ def right(degree=50):
         motors.move_stepper(step, "right", delay=delay)
     magnetLowPower()
 
-def left(degree=50):
+def left(degree=70):
     forward(interceptForward)
     magnetFullPower()
     steps = motors.turn(degree)
@@ -108,10 +111,10 @@ def pickup():
     magnetLowPower()
 
 #main
-sequence = ["forward", "right", "left", "forward"]
+sequence = ["forward", "right", "forward"]
 '''
 sequence = [
-    "foward", "forward", "forward", "pickup",
+    "forward", "right", "forward", "forward", "pickup",
     "forward", "right", "deliver",
     "left", "forward", "pickup",
     "right", "forward", "forward", "right", "deliver",
@@ -131,11 +134,12 @@ sequence = [
     "right", "forward", "forward", "forward", "right", "deliver",
     "forward", "right", "forward", "right", "pickup",
     "right", "right", "left", "forward", "forward", "deliver"]
-    '''
-right()
 '''
+
+
 _thread.start_new_thread(updatelight, ())
 for i in range(len(sequence)):
+
     if sequence[i] == "forward":
         forward()
     elif sequence[i] == "right":
@@ -149,4 +153,3 @@ for i in range(len(sequence)):
 
     print(sequence[i], leftsen, rightsen, inter)
     findintercept()
-'''
