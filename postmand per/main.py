@@ -1,11 +1,27 @@
 import _thread
-
 from stepper_motor import StepperMotor
-from machine import ADC, Pin
+from machine import ADC, Pin, PWM
 import time
+# ALL MANUAL VARIABLE SETTINGS
+#thresholds
+thresholdright = 40000
+thresholdleft = 40000
 
-magnet = Pin('GP12', Pin.OUT)
-magnet.off()
+#motors
+step = 8
+delay = 0.001
+
+#magnet
+PWMpct = 1
+PWMpctLeast = 0.6
+
+#turn logic
+interceptForward = 25
+
+#pins and pin/motorrelated
+powercontrol = PWM(Pin('GP22', Pin.OUT))
+powercontrol.freq(22000)
+powercontrol.duty_u16(0)
 
 motors = StepperMotor(pwm_pct=0.40, frequency=18_000)
 motors.set_step_mode("half_step_x_axis", microsteps=4)
@@ -18,10 +34,14 @@ leftsen = leftlight.read_u16()
 rightsen = rightlight.read_u16()
 inter = intercept.read_u16()
 
-thresholdright = 40000
-thresholdleft = 40000
-step = 8
-delay = 0.001
+def magnetFullPower():
+    powercontrol.duty_u16(int(PWMpct * 65535))
+
+def magnetLowPower():
+    powercontrol.duty_u16(int(PWMpctLeast * 65535))
+
+def magnetOff():
+    powercontrol.duty_u16(0)
 
 def updatelight():
     global leftsen, rightsen, inter
@@ -39,22 +59,29 @@ def findintercept():
             motors.move_stepper(step, "left", delay=delay)
         elif rightsen < thresholdright:
             motors.move_stepper(step, "right", delay=delay)
+        time.sleep(0.001)
 
 def forward(cm=6):
     steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
 
 def right(degree=30):
+    forward(interceptForward)
+    magnetFullPower()
     steps = motors.turn(degree)
     motors.move_stepper(steps, "right", delay=delay)
     while rightsen <= thresholdright and leftsen <= thresholdleft:
         motors.move_stepper(step, "right", delay=delay)
+    magnetLowPower()
 
 def left(degree=30):
+    forward(interceptForward)
+    magnetFullPower()
     steps = motors.turn(degree)
     motors.move_stepper(steps, "left", delay=delay)
     while rightsen <= thresholdright and leftsen <= thresholdleft:
         motors.move_stepper(step, "left", delay=delay)
+    magnetLowPower()
 
 def turnaround(degree=120, cm=5):
     steps = motors.turn(degree)
@@ -67,15 +94,16 @@ def turnaround(degree=120, cm=5):
 def deliver():
     forward()
     findintercept()
-    magnet.off()
+    magnetOff()
     time.sleep(0.1)
     turnaround()
 
 def pickup():
-    magnet.on()
+    magnetFullPower()
     forward(5)
     time.sleep(0.1)
     turnaround()
+    magnetLowPower()
 
 #main
 sequence = [
@@ -100,7 +128,6 @@ sequence = [
     "forward", "right", "forward", "right", "pickup",
     "right", "right", "left", "forward", "forward", "deliver"]
 
-currentnode = "ST"
 _thread.start_new_thread(updatelight, ())
 for i in range(len(sequence)):
     if sequence[i] == "forward":
