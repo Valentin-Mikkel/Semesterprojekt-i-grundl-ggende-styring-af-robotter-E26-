@@ -112,8 +112,6 @@ def pickup():
     magnetLowPower()
 
 #main
-sequence = ["forward", "right", "forward"]
-'''
 sequence = [
     "forward", "right", "forward", "forward", "pickup",
     "forward", "right", "deliver",
@@ -135,8 +133,6 @@ sequence = [
     "right", "forward", "forward", "forward", "right", "deliver",
     "forward", "right", "forward", "right", "pickup",
     "right", "right", "left", "forward", "forward", "deliver"]
-'''
-
 
 _thread.start_new_thread(updatelight, ())
 for i in range(len(sequence)):
