@@ -2,7 +2,7 @@ from machine import Pin, PWM
 import time
 
 #Use pwm pin 15, connect to GND also
-buzzer = PWM(Pin(15))
+buzzer = PWM(Pin(16))
 
 NOTES = {
     'A5': 880,
@@ -46,10 +46,10 @@ def play_tone(freq, duration):
     time.sleep(duration)
     buzzer.duty_u16(0)
 
-
-try:
-    for _ in range(12): #Play number of times
-        for note, duration in melody:
-            play_tone(NOTES[note], duration)
-finally:
-    buzzer.deinit()
+while True:
+    try:
+        for _ in range(12): #Play number of times
+            for note, duration in melody:
+                play_tone(NOTES[note], duration)
+    finally:
+        buzzer.deinit()
