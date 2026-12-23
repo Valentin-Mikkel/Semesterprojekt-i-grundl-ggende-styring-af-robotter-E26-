@@ -3,9 +3,15 @@ from machine import ADC, Pin, PWM
 import time
 # ALL MANUAL VARIABLE SETTINGS
 #thresholds
+<<<<<<< HEAD
 thresholdright = 56500
 thresholdleft = 54000
 thresholdinter = 17000
+=======
+thresholdright = 58000 #58
+thresholdleft = 58000 #58
+thresholdinter = 20000 #20
+>>>>>>> parent of 2840574 (pre gemeni)
 
 #motors
 step = 8
@@ -16,15 +22,19 @@ PWMpct = 1
 PWMpctLeast = 0.6
 
 #turn logic
+<<<<<<< HEAD
 interceptForward = 22
+=======
+interceptForward = 25
+>>>>>>> parent of 2840574 (pre gemeni)
 
 #pins and pin/motorrelated
 powercontrol = PWM(Pin('GP16', Pin.OUT))
 powercontrol.freq(22000)
 
 
-motors = StepperMotor(pwm_pct=0.20, frequency=18_000)
-motors.set_step_mode("half_step_x_axis")
+motors = StepperMotor(pwm_pct=0.40, frequency=18_000)
+motors.set_step_mode("half_step_x_axis", microsteps=4)
 
 leftlight = ADC(26)
 rightlight = ADC(27)
@@ -95,13 +105,17 @@ def findintercept(clear_first=True):
             motors.move_stepper(step, "left", delay=delay)
         elif drop_r > line_drop and drop_l <= line_drop:
             motors.move_stepper(step, "right", delay=delay)
+<<<<<<< HEAD
         elif drop_l > line_drop and drop_r > line_drop and abs(drop_l - drop_r) > 2000:
             # One side is much deeper on the line than the other: steer back
             motors.move_stepper(step, "left" if drop_l > drop_r else "right", delay=delay)
         else:
             motors.move_stepper(step, "forward", delay=delay)
+=======
+        time.sleep(0.01)
+>>>>>>> parent of 2840574 (pre gemeni)
 
-def forward(cm=6):
+def forward(cm=3):
     steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
 
@@ -110,6 +124,7 @@ def right(degree=70, max_search_steps=400):
     magnetFullPower()
     steps = motors.turn(degree)
     motors.move_stepper(steps, "right", delay=delay)
+<<<<<<< HEAD
     l, r, j = read_sensors()
     searched = 0
     while searched < max_search_steps:
@@ -119,6 +134,11 @@ def right(degree=70, max_search_steps=400):
         motors.move_stepper(step, "right", delay=delay)
         searched += step
     print("turnaround() timed out; last readings:", l, r, j)
+=======
+    print(steps)
+    while rightsen >= thresholdright:
+        motors.move_stepper(step, "right", delay=delay)
+>>>>>>> parent of 2840574 (pre gemeni)
     magnetLowPower()
 
 def left(degree=70, max_search_steps=400):
@@ -126,6 +146,7 @@ def left(degree=70, max_search_steps=400):
     magnetFullPower()
     steps = motors.turn(degree)
     motors.move_stepper(steps, "left", delay=delay)
+<<<<<<< HEAD
     l, r, j = read_sensors()
     searched = 0
     while searched < max_search_steps:
@@ -135,6 +156,11 @@ def left(degree=70, max_search_steps=400):
         motors.move_stepper(step, "right", delay=delay)
         searched += step
     print("turnaround() timed out; last readings:", l, r, j)
+=======
+    print(steps)
+    while leftsen >= thresholdleft:
+        motors.move_stepper(step, "left", delay=delay)
+>>>>>>> parent of 2840574 (pre gemeni)
     magnetLowPower()
 
 def turnaround(degree=150, cm=5,  max_search_steps=400):
@@ -167,7 +193,8 @@ def pickup():
     magnetLowPower()
 
 #main
-
+sequence = ["forward", "right", "forward"]
+'''
 sequence = [
     "forward", "right", "forward", "forward", "pickup",
     "forward", "right", "deliver",
@@ -189,8 +216,14 @@ sequence = [
     "right", "forward", "forward", "forward", "right", "deliver",
     "forward", "right", "forward", "right", "pickup",
     "right", "right", "left", "forward", "forward", "deliver"]
+'''
 
+
+<<<<<<< HEAD
 findintercept(clear_first=True)
+=======
+_thread.start_new_thread(updatelight, ())
+>>>>>>> parent of 2840574 (pre gemeni)
 for i in range(len(sequence)):
     if sequence[i] == "forward":
         forward()
