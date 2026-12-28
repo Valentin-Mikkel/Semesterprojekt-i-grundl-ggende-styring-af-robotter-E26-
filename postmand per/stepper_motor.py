@@ -1,6 +1,7 @@
 from machine import Pin, PWM
 from time import sleep
 import math
+
 class StepperMotor:
     def __init__(self, pwm_pct=0.15, frequency=18_000):
         # Configure the four PWM outputs.
@@ -63,12 +64,13 @@ class StepperMotor:
         # Keep track of the currently selected mode.
         self.current_sequence = self.full_step_sequence
 
-        # some mah needed for turn and distance logic
-        angle = 1.8  # angle the steppermotor turns. datablad... Fra Jes ppt
+        # some math needed for turn and distance logic
+        angle = 1.8  # the angle the stepper motor turns. datablad... Fra Jes ppt
         diameter = 8  # diameter of wheels in cm
 
-        wheelbase = 22.7  # distance between wheels in cm #MÅL BREDRE IKKE ENDELIGT MÅL
+        wheelbase = 22.7  # distance between wheels in cm
 
+        #Calculate the turning sequence using measurements from the wheels
         circum = math.pi * diameter
         turningCircum = math.pi * wheelbase
         stepPR = (360 / angle) * 2 #if fullstep remove *2
@@ -77,6 +79,7 @@ class StepperMotor:
 
         self.currentstep = 0
 
+    #Define function for microstep sequence
     def generate_microstep_sequence(self, microsteps):
         """Generate and return a complete microstep sequence."""
         if not isinstance(microsteps, int) or microsteps < 1:
@@ -103,7 +106,7 @@ class StepperMotor:
 
         return sequence
 
-
+    #Function to select step modes
     def set_step_mode(self, mode, microsteps=None):
         # Select full, half, or generated microstepping.
         if mode == "full":
@@ -125,17 +128,19 @@ class StepperMotor:
         """Set the PWM duty cycle of all outputs to zero."""
         self.set_step([0, 0, 0, 0, 0, 0, 0, 0])
 
+    #Create function to select moving direction
     def move_stepper(self, steps, direction="forward", delay=0.005):
         if direction not in ["forward", "backward", "left", "right"]:
-            raise ValueError("Direction must be 'forward', 'backward', 'left', or 'right'.")
+            raise ValueError("Direction must be 'forward', 'backward', 'left', or 'right'.") #Error if chosen direction does not exist
         sequence = list(self.current_sequence)
-        if direction == "backward":
+        if direction == "backward": #Backward is reversed forward sequence
             sequence = list(reversed(sequence))
-        if direction == "left":
+        if direction == "left": #Left is reversed right turn sequence on tje y axis
             sequence = list(reversed(self.half_step_sequence_y_axis))
         if direction == "right":
             sequence = self.half_step_sequence_y_axis
 
+        #The cycle is the absolute value of steps floor divided by length of sequence
         cycle = abs(steps) // len(sequence)
 
         try:
@@ -147,7 +152,7 @@ class StepperMotor:
         finally:
             self.stop()
 
-
+    #Calculate the angle
     def getAngle(self):
         angle = int(round((self.currentstep/self.numStepFT) * 360))
         return angle
