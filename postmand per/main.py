@@ -119,7 +119,7 @@ def deliver():
 
 #How pickup is done. When at pickup station, magnet is on full power to make sure it can pick up the package.
 #Goes forward to reach package, after delay use the turnaround function
-#Magnet is on low, not completely off, just to hold the package
+#Magnet is on low (not completely off) to hold the package
 def pickup():
     magnetFullPower()
     forward(5)
