@@ -47,7 +47,7 @@ class StepperMotor:
         self.val = val
         self.all_pins = self.pins_left + self.pins_right
 
-
+        #Configure full step sequence for both axes
         self.full_step_sequence_x_axis = [
             (1, 1, 0, 0,    1, 1, 0, 0),
             (0, 1, 1, 0,    0, 1, 1, 0),
@@ -61,7 +61,7 @@ class StepperMotor:
             (0, 1, 1, 0,    0, 1, 1, 0),
             (0, 0, 1, 1,    1, 1, 0, 0),
         ]
-
+        #The same goes for half step sequences
         self.half_step_sequence_x_axis = [
             (val, 0, 0, 0, val, 0, 0, 0),    # Step 0
             (val, val, 0, 0, val, val, 0, 0),  # Step 1
@@ -88,9 +88,9 @@ class StepperMotor:
         self.current_sequence = self.full_step_sequence_x_axis
 
         # some math needed for turn and distance logic
-        self.angle = 1.8  # angle the steppermotor turns. datablad... Fra Jes ppt
+        self.angle = 1.8  # the angle the stepper motor turns. data from datablad... Fra Jes ppt
         self.diameter = 8  # diameter of wheels in cm
-        self.wheelbase = 22.7  # distance between wheels in cm #MÅL BREDRE IKKE ENDELIGT MÅLT MÅL
+        self.wheelbase = 22.7  # distance between wheels in cm
 
         self.set_step_mode(mode)
 
@@ -99,9 +99,9 @@ class StepperMotor:
         self.right_index = 0
         self.next_step_us = None
 
-
+    #Define function to select step modes, Microstepping is not used here
     def set_step_mode(self, mode):
-        # Select full, half, or generated microstepping.
+        # Select full or half.
         if mode == "full":
             self.current_sequence = self.full_step_sequence_x_axis
         elif mode == "half":
@@ -164,9 +164,9 @@ class StepperMotor:
             sequence = list(reversed(self.half_step_sequence_x_axis))
 
         seq_length = len(sequence)
-        self.left_index %= seq_length
+        self.left_index %= seq_length #Calculate modulus of left /right index and sequence length
         self.right_index %= seq_length
-        total_steps = int(abs(steps))
+        total_steps = int(abs(steps)) #Total steps are the absolute value on steps
 
         delay_us = int(delay * 1_000_000)  # Convert delay from seconds to microseconds
         now = ticks_us()
