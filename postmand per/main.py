@@ -24,17 +24,21 @@ powercontrol = PWM(Pin('GP22', Pin.OUT))
 powercontrol.freq(22000)
 powercontrol.duty_u16(0)
 
+#Configure stepper motor settings
 motors = StepperMotor(pwm_pct=0.40, frequency=18_000)
 motors.set_step_mode("half_step_x_axis", microsteps=4)
 
+#Sensors connected to ADC pins
 leftlight = ADC(26)
 rightlight = ADC(27)
 intercept = ADC(28)
 
+#Read data from sensors
 leftsen = leftlight.read_u16()
 rightsen = rightlight.read_u16()
 inter = intercept.read_u16()
 
+#Turn magnet on and off to pick up and drop off packages
 def magnetFullPower():
     powercontrol.duty_u16(int(PWMpct * 65535))
 
@@ -44,6 +48,7 @@ def magnetLowPower():
 def magnetOff():
     powercontrol.duty_u16(0)
 
+#Update light data from each sensor, with a delay on 0.001 for every update
 def updatelight():
     global leftsen, rightsen, inter
     while True:
@@ -52,6 +57,7 @@ def updatelight():
         inter = intercept.read_u16()
         time.sleep(0.001)
 
+#Depending on the data collected from each sensor move a specific direction if over or under threshold
 def findintercept():
     while inter >= thresholdinter:#CHECK VALUE!!!
         if leftsen >= thresholdleft and rightsen >= thresholdright:
@@ -64,11 +70,14 @@ def findintercept():
             motors.move_stepper(step, "right", delay=delay)
         time.sleep(0.01)
 
+#Move a specific length forward and convert it to steps, print the value
 def forward(cm=3):
     steps = int(round(motors.move_distance(cm)))
     motors.move_stepper(steps, "forward", delay=delay)
     print(cm)
 
+#Turn a specific degree with magnet turned on. Turn the magnet on low when right sensor value is
+#equal or higher than threshold for right sensor
 def right(degree=70):
     forward(interceptForward)
     magnetFullPower()
@@ -79,6 +88,7 @@ def right(degree=70):
         motors.move_stepper(step, "right", delay=delay)
     magnetLowPower()
 
+#The same as above goes for the left sensor
 def left(degree=70):
     forward(interceptForward)
     magnetFullPower()
@@ -89,6 +99,8 @@ def left(degree=70):
         motors.move_stepper(step, "left", delay=delay)
     magnetLowPower()
 
+#Turn around using a specific set degree and length.
+#Use direction right for motor turn value here set to 150 degrees
 def turnaround(degree=150, cm=5):
     steps = motors.turn(degree)
     back = int(round(motors.move_distance(cm)))
@@ -97,6 +109,7 @@ def turnaround(degree=150, cm=5):
     while rightsen >= thresholdright:
         motors.move_stepper(step, "right", delay=delay)
 
+#How the delivery is done. When reaching destination magnet turns off, then a 0.1 delay and use the turnaround
 def deliver():
     forward()
     findintercept()
@@ -104,6 +117,9 @@ def deliver():
     time.sleep(0.1)
     turnaround()
 
+#How pickup is done. When at pickup station, magnet is on full power to make sure it can pick up the package.
+#Goes forward to reach package, after delay use the turnaround function
+#Magnet is on low, not completely off, just to hold the package
 def pickup():
     magnetFullPower()
     forward(5)
@@ -112,6 +128,7 @@ def pickup():
     magnetLowPower()
 
 #main
+#A sequence over the track course with a hardcoded route for the robot to follow
 sequence = [
     "forward", "right", "forward", "forward", "pickup",
     "forward", "right", "deliver",
