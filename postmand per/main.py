@@ -59,15 +59,13 @@ def updatelight():
 
 #Depending on the data collected from each sensor move a specific direction if over or under threshold
 def findintercept():
-    while inter >= thresholdinter:#CHECK VALUE!!!
+    while inter >= thresholdinter:
         if leftsen >= thresholdleft and rightsen >= thresholdright:
             motors.move_stepper(step, "forward", delay=delay)
         elif leftsen < thresholdleft:
             motors.move_stepper(step, "right", delay=delay)
         elif rightsen < thresholdright:
             motors.move_stepper(step, "left", delay=delay)
-        elif rightsen < thresholdright and leftsen >= thresholdleft:
-            motors.move_stepper(step, "right", delay=delay)
         time.sleep(0.01)
 
 #Move a specific length forward and convert it to steps, print the value
@@ -153,7 +151,6 @@ sequence = [
 
 _thread.start_new_thread(updatelight, ())
 for i in range(len(sequence)):
-
     if sequence[i] == "forward":
         forward()
     elif sequence[i] == "right":
@@ -164,6 +161,4 @@ for i in range(len(sequence)):
         pickup()
     elif sequence[i] == "deliver":
         deliver()
-
-    print(sequence[i], leftsen, rightsen, inter)
     findintercept()
