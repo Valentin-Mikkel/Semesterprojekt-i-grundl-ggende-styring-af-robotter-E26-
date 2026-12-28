@@ -71,13 +71,3 @@ end = True
 
 
 
-'''motorleft = StepperMotor(side="left", pwm_pct=0.90, frequency=18_000)
-motorright = StepperMotor(side="right", pwm_pct=0.90, frequency=18_000)
-
-motorright.set_step_mode("micro", microsteps=4)
-motorright.move_stepper(800, "forward", delay=0.001)
-motorright.stop()
-
-motorleft.set_step_mode("micro", microsteps=4)
-motorleft.move_stepper(800, "forward", delay=0.001)
-motorleft.stop()'''

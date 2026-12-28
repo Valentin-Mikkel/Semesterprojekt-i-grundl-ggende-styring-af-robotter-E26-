@@ -12,12 +12,6 @@ left_threshold = 61200
 mid_threshold = 61400
 right_threshold = 62200
 
-# Relative contrast line detection (commented out while using LEDs + single threshold)
-# left_offset = 0
-# mid_offset = 4000
-# right_offset = 8000
-# contrast = 6500  # how much darker than the brightest sensor counts as black
-
 
 extra_every = 4
 
@@ -48,14 +42,6 @@ ldr = LDR()
 
 motors = StepperMotor(pwm_pct=0.40, frequency=18_000, mode="full", extra_every=extra_every)
 
-# test loop
-'''
-for d in [0.0020, 0.0016, 0.0010, 0.0007, 0.0005]:
-    motors._update_pwm(d)
-    print(d, "->", round(motors.val / 65535, 3))
-motors.stop()
-raise SystemExit
-'''
 
 def driveforward(steps, delay):
     motors.move_stepper(steps, "forward", delay=delay)
@@ -83,16 +69,6 @@ def driveside(steps, direction, delay, extra_every=None):
 def is_black(value, threshold):
     return value < threshold
 
-# def detect_line(left, mid, right):
-#     l_adj = left + left_offset
-#     m_adj = mid + mid_offset
-#     r_adj = right + right_offset
-#     brightest = max(l_adj, m_adj, r_adj)
-#     return (
-#         (brightest - l_adj) >= contrast,
-#         (brightest - m_adj) >= contrast,
-#         (brightest - r_adj) >= contrast,
-#     )
 
 ldr = LDR()
 nudge_count = 0
@@ -150,21 +126,5 @@ try:
 finally:
     motors.stop()
 
-'''
 
-
-# test while loop for speed
-while True:
-
-    ldr.print_light_values()
-
-
-
-    start_time = time.ticks_ms()
-    distanceforward(100, delay)
-    end_time = time.ticks_ms()
-    print(f"Time taken: {end_time - start_time} ms")
-    motors.stop()
-    break
-    '''
 
