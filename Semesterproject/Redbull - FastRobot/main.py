@@ -73,7 +73,6 @@ def is_black(value, threshold):
     return value < threshold
 
 
-ldr = LDR()
 nudge_count = 0 #Set nudge counter to 0
 last_turn = None
 

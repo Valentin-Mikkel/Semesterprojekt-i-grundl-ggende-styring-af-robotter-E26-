@@ -1,8 +1,7 @@
 from machine import ADC
 import time
 
-#Make class for collecting the light data.
-#Use the ADC pins 28, 26 and 27
+
 class LightCollectingData:
     def __init__(self, left_pin=28, right_pin=26, mid_pin=27):
         #Connect to 3 ldr sensors to the ADC pins
