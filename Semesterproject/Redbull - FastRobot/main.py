@@ -5,16 +5,18 @@ import _thread
 from Lightcollectingdata import LightCollectingData as LDR
 
 freq(250_000_000)  # Set CPU frequency to 250 MHz for better performance
-delay = 0.001
-steeps = 4
+delay = 0.001 #Set delay
+steeps = 4 #Set number of steps
 
+#Configure the thresholds for each side
 left_threshold = 61200
 mid_threshold = 61400
 right_threshold = 62200
 
-
+#Extra every is extra steps
 extra_every = 4
 
+#Set different delays used to navigate the turns and curves on the track
 start_delay = 0.0020   # safe standstill start speed at 250 MHz (500 steps/s)
 min_delay = 0.00055
 current_delay = start_delay
@@ -42,7 +44,7 @@ ldr = LDR()
 
 motors = StepperMotor(pwm_pct=0.40, frequency=18_000, mode="full", extra_every=extra_every)
 
-
+#Set up the different motor movements using steps and direction
 def driveforward(steps, delay):
     motors.move_stepper(steps, "forward", delay=delay)
 
@@ -66,25 +68,27 @@ def distancebackward(distance, delay):
 def driveside(steps, direction, delay, extra_every=None):
     motors.move_stepper(steps, direction, delay=delay, extra_every=extra_every)
 
+#The sensors detect the black line when their value is less than the given threshold
 def is_black(value, threshold):
     return value < threshold
 
 
 ldr = LDR()
-nudge_count = 0
+nudge_count = 0 #Set nudge counter to 0
 last_turn = None
 
 try:
     while True:
-        left, mid, right = ldr.read_light_values()
+        left, mid, right = ldr.read_light_values() #Read sensor values
+        #When the sensors value detect black the robot has to drive as following:
         l, m, r = is_black(left, left_threshold), is_black(mid, mid_threshold), is_black(right, right_threshold)
         if m and (l == r):  # centered -> drive straight
-            nudge_count = 0
+            nudge_count = 0 #When centered no nudge is needed
             driveforward(steeps, current_delay)
-            speed = min(max_speed, (1 / current_delay) + accel_sps)
+            speed = min(max_speed, (1 / current_delay) + accel_sps) #The robot will accelerate
             current_delay = 1 / speed
         elif l and m:  # slightly off -> gentle nudge / curve
-            if last_turn == "forwardleft":
+            if last_turn == "forwardleft": #Remember the last turn and give a nudge
                 nudge_count += 1
             else:
                 nudge_count = 1
